@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use GSFLOW-USG, please cite this software release."
+type: software
+title: GSFLOW-USG
+version: 1.0.0
+date-released: 2026-10-15
+authors:
+  - name: GSI Environmental Inc.
+abstract: >-
+  Coupled groundwater and surface-water model linking PRMS with
+  MODFLOW-USG. This is a GSI Environmental Inc. distribution and is
+  not a U.S. Geological Survey distribution.

@@ -1,0 +1,20 @@
+# MODFLOW-USG name file written by Groundwater Vistas
+#xll:50.000000; yll:50.000000; rotation:0.000000;
+LIST 7 output/usg_sagehen.lst
+BAS6  1 usg_sagehen.bas
+SMS  19 usg_sagehen.sms
+DISU  10 usg_sagehen.disu
+OC  22 usg_sagehen.oc
+UZF  18 usg_sagehen.uzf
+CHD  199 usg_sagehen.chd
+LPF 11 usg_sagehen.lpf
+SFR 27 usg_sagehen.sfr
+GAGE 28 usg_sagehen.gag
+EVT 32 usg_sagehen.evt
+DATA 80 output/usg_sagehen_streamflow.dat
+DATA 166 output/usg_sagehen_FlowReduction.dat
+DATA(BINARY) 122 output/usg_sagehen.cbb
+DATA(BINARY) 52 output/usg_sagehen.crc
+DATA(BINARY) 30 output/usg_sagehen.hds
+DATA(BINARY) 31 output/usg_sagehen.ddn
+DATA(BINARY) 33 output/usg_sagehen.wcu

@@ -1,0 +1,205 @@
+!***********************************************************************
+! Reads and stores observed data from all specified measurement stations
+!***********************************************************************
+      MODULE PRMS_OBS
+      IMPLICIT NONE
+!   Local Variables
+      character(len=*), parameter :: MODDESC = 'Time Series Data'
+      character(len=*), parameter :: MODNAME = 'obs'
+      character(len=*), parameter :: Version_obs = '2023-11-01'
+      INTEGER, SAVE :: Rain_flag
+!   Declared Variables
+      INTEGER, SAVE :: Rain_day
+      REAL, SAVE, ALLOCATABLE :: Pan_evap(:), Runoff(:), Precip(:)
+      REAL, SAVE, ALLOCATABLE :: Humidity(:), Wind_speed(:), Stream_temp(:)
+      REAL, SAVE, ALLOCATABLE :: Tmax(:), Tmin(:), Solrad(:), Snowdepth(:)
+      DOUBLE PRECISION, SAVE, ALLOCATABLE :: Streamflow_cfs(:), Streamflow_cms(:)
+      ! Lake Module Variables
+      REAL, SAVE, ALLOCATABLE :: Gate_ht(:), Lake_elev(:)
+!   Declared Parameters
+      INTEGER, SAVE :: Runoff_units, Rain_code(12)
+      END MODULE PRMS_OBS
+
+!***********************************************************************
+!     main obs routine
+!***********************************************************************
+      INTEGER FUNCTION obs()
+      USE PRMS_CONSTANTS, ONLY: RUN, SETDIMENS, DECL, INIT
+      USE PRMS_MODULE, ONLY: Process_flag
+      IMPLICIT NONE
+! Functions
+      INTEGER, EXTERNAL :: obsdecl, obsinit, obsrun
+!***********************************************************************
+      obs = 0
+
+! obsrun not needed as data file is read in read_data_file and variables are set there
+      IF ( Process_flag==DECL ) THEN
+        obs = obsdecl()
+      ELSEIF ( Process_flag==INIT ) THEN
+        obs = obsinit()
+      ENDIF
+
+      END FUNCTION obs
+
+!***********************************************************************
+!     obsdecl - makes public variable declarations for the obs module
+!   Declared Parameters
+!     rain_code
+!***********************************************************************
+      INTEGER FUNCTION obsdecl()
+      USE PRMS_CONSTANTS, ONLY: ACTIVE, OFF, xyz_dist_module
+      use PRMS_MMFAPI, only: declvar_dble, declvar_int, declvar_real
+      use PRMS_READ_PARAM_FILE, only: declparam
+      USE PRMS_MODULE, ONLY: Nratetbl, Ntemp, Nrain, Nsol, Nobs, Nevap, Nsnow, Precip_flag, &
+          Nhumid, Nwind, Nstreamtemp, Nlakeelev, documentation_files_flag
+      USE PRMS_OBS
+      use prms_utils, only: print_module, read_error
+      IMPLICIT NONE
+!***********************************************************************
+      obsdecl = 0
+
+      CALL print_module(MODDESC, MODNAME, Version_obs)
+
+!   Declared Variables
+      IF ( Nobs>0 ) THEN
+        ALLOCATE ( Runoff(Nobs) )
+        CALL declvar_real(MODNAME, 'runoff', 'nobs', Nobs, &
+     &       'Streamflow at each measurement station', &
+     &       'runoff_units', Runoff)
+        ALLOCATE ( Streamflow_cfs(Nobs) )
+        CALL declvar_dble(MODNAME, 'streamflow_cfs', 'nobs', Nobs, &
+     &       'Streamflow at each measurement station', &
+     &       'cfs', Streamflow_cfs)
+        ALLOCATE ( Streamflow_cms(Nobs) )
+        CALL declvar_dble(MODNAME, 'streamflow_cms', 'nobs', Nobs, &
+     &       'Streamflow at each measurement station', &
+     &       'cms', Streamflow_cms)
+        IF ( declparam(MODNAME, 'runoff_units', 'one', 'integer', &
+     &       '0', '0', '1', &
+     &       'Measured streamflow units', 'Measured streamflow units (0=cfs; 1=cms)', &
+     &       'none')/=0 ) CALL read_error(1, 'runoff_units')
+      ENDIF
+
+      IF ( Nrain>0 ) THEN
+        ALLOCATE ( Precip(Nrain) )
+        CALL declvar_real(MODNAME, 'precip', 'nrain', Nrain, &
+     &       'Precipitation at each measurement station', &
+     &       'precip_units', Precip)
+      ENDIF
+
+      IF ( Ntemp>0 ) THEN
+        ALLOCATE ( Tmin(Ntemp) )
+        CALL declvar_real(MODNAME, 'tmin', 'ntemp', Ntemp, &
+     &       'Minimum air temperature at each measurement station', &
+     &       'temp_units', Tmin)
+        ALLOCATE ( Tmax(Ntemp) )
+        CALL declvar_real(MODNAME, 'tmax', 'ntemp', Ntemp, &
+     &       'Maximum air temperature at each measurement station', &
+     &       'temp_units', Tmax)
+      ENDIF
+
+      IF ( Nsol>0 ) THEN
+        ALLOCATE ( Solrad(Nsol) )
+        CALL declvar_real(MODNAME, 'solrad', 'nsol', Nsol, &
+     &       'Solar radiation at each measurement station', &
+     &       'Langleys', Solrad)
+      ENDIF
+
+      IF ( Nsnow>0 ) THEN
+        ALLOCATE ( Snowdepth(Nsnow) )
+        CALL declvar_real(MODNAME, 'snowdepth', 'nsnow', Nsnow, &
+     &       'Snow depth at each measurement station', &
+     &       'inches', Snowdepth)
+      ENDIF
+
+      IF ( Nevap>0 ) THEN
+        ALLOCATE ( Pan_evap(Nevap) )
+        CALL declvar_real(MODNAME, 'pan_evap', 'nevap', Nevap, &
+     &       'Pan evaporation at each measurement station', &
+     &       'inches', Pan_evap)
+      ENDIF
+
+      IF ( Nhumid>0 ) THEN
+        ALLOCATE ( Humidity(Nhumid) )
+        CALL declvar_real(MODNAME, 'humidity', 'nhumid', Nhumid, &
+     &       'Relative humidity at each measurement station', &
+     &       'percentage', Humidity)
+      ENDIF
+
+      IF ( Nwind>0 ) THEN
+        ALLOCATE ( Wind_speed(Nwind) )
+        CALL declvar_real(MODNAME, 'wind_speed', 'nwind', Nwind, &
+     &       'Wind speed at each measurement station', &
+     &       'meters per second', Wind_speed)
+      ENDIF
+
+      IF ( Nstreamtemp>0 ) THEN
+        ALLOCATE ( Stream_temp(Nstreamtemp) )
+        CALL declvar_real(MODNAME, 'stream_temp', 'nstreamtemp', Nstreamtemp, &
+     &       'Stream temperature at each measurement station', &
+     &       'degrees Celsius', Stream_temp)
+      ENDIF
+
+!   Declared Parameters
+      Rain_flag = OFF
+      IF ( Precip_flag==xyz_dist_module ) Rain_flag = ACTIVE
+      IF ( Rain_flag==ACTIVE .OR. documentation_files_flag==1 ) THEN
+        CALL declvar_int(MODNAME, 'rain_day', 'one', 1, &
+     &       'Flag to set the form of any precipitation to rain (0=determine form; 1=rain)', &
+     &       'none', Rain_day)
+        IF ( declparam(MODNAME, 'rain_code', 'nmonths', 'integer', &
+     &       '2', '1', '5', &
+     &       'Flag indicating rule for precipitation station use', &
+     &       'Monthly (January to December) flag indicating rule for'// &
+     &       ' precipitation measurement station use (1=only'// &
+     &       ' precipitation if the regression stations have'// &
+     &       ' precipitation; 2=only precipitation'// &
+     &       ' if any station in the basin has precipitation;'// &
+     &       ' 3=precipitation if xyz says so; 4=only'// &
+     &       ' precipitation if rain_day variable is set to 1; 5=only'// &
+     &       ' precipitation if psta_freq_nuse stations have precipitation)', &
+     &       'none')/=0 ) CALL read_error(1, 'rain_code')
+      ENDIF
+
+! Lake Variables
+      IF ( Nratetbl>0 ) THEN
+        ALLOCATE ( Gate_ht(Nratetbl) )
+        CALL declvar_real(MODNAME, 'gate_ht', 'nratetbl', Nratetbl, &
+     &       'Height of the gate opening at each dam with a gate', &
+     &       'inches', Gate_ht)
+      ENDIF
+
+      IF ( Nlakeelev>0 ) THEN
+        ALLOCATE ( Lake_elev(Nlakeelev) )
+        CALL declvar_real(MODNAME, 'lake_elev', 'nlakeelev', Nlakeelev, &
+     &       'Elevation of each simulated lake surface', &
+     &       'feet', Lake_elev)
+      ENDIF
+
+      END FUNCTION obsdecl
+
+!***********************************************************************
+!     obsinit - initializes obs module
+!***********************************************************************
+      INTEGER FUNCTION obsinit()
+      USE PRMS_CONSTANTS, ONLY: ACTIVE, OFF, CFS
+      use PRMS_READ_PARAM_FILE, only: getparam_int
+      USE PRMS_MODULE, ONLY: Nobs, Nmonths
+      USE PRMS_OBS
+      use prms_utils, only: read_error
+      IMPLICIT NONE
+!***********************************************************************
+      obsinit = 0
+
+      Runoff_units = CFS
+      IF ( Nobs>0 ) THEN
+        IF ( getparam_int(MODNAME, 'runoff_units', 1, Runoff_units)/=0 ) CALL read_error(2, 'runoff_units')
+      ENDIF
+
+      IF ( Rain_flag==ACTIVE ) THEN
+        IF ( getparam_int(MODNAME, 'rain_code', Nmonths, Rain_code)/=0 ) CALL read_error(2, 'rain_code')
+      ENDIF
+
+      Rain_day = OFF
+
+      END FUNCTION obsinit
