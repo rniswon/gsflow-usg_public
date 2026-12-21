@@ -2560,7 +2560,7 @@ C----------------------------------------------------------------------
           IF(IDPT.GT.0) CALL SSMS2DPT1BKS(KPER,ICOMP)
 C----------------------------------------------------------------------
 C10---------EVALUATE AND STORE MAXIMUM CONCENTRATION CHANGE AND CONVERGENCE
-          CALL CONCCONV(ICOMP,ITITER,ICNVG)
+          CALL CONCCONV(ICOMP,ITITER,ICNVG,KSTP,KPER)
 C
           IF(ICNVG.EQ.1) GO TO 205
 C--------------------------------------------------------------------
@@ -4265,7 +4265,7 @@ C9------RETURN
       RETURN
       END
 C----------------------------------------------------------------------
-      SUBROUTINE CONCCONV(ICOMP,ITITER,ICNVG)
+      SUBROUTINE CONCCONV(ICOMP,ITITER,ICNVG,KSTP,KPER)
 C     ******************************************************************
 C     COMPUTE MAX CONCENTRATION CHANGES AND CHECK CONVERGENCE
 C     ******************************************************************
@@ -4273,7 +4273,7 @@ C
 C        SPECIFICATIONS:
 C     ------------------------------------------------------------------
       USE GLOBAL,  ONLY:IUNSTR,NODES,NEQS,NLAY,NROW,NCOL,INCLN,
-     1  IBOUND
+     1  IBOUND,IOUT
       USE CLN1MODULE, ONLY: NCLNNDS
       USE SMSMODULE,ONLY:HTEMP
       USE GWTBCTMODULE, ONLY: MCOMP,CONC,ICBUND,CICLOSE,
@@ -4288,6 +4288,11 @@ C1---------STORE LARGEST CONC CHANGE FOR ITERATION
           ABIGCC=0.0
           DO N=1,NODES
             IF(ICBUND(N).EQ.0) CYCLE
+            IF (.NOT.(ABS(CONC(N,ICOMP)).LE.
+     1          HUGE(CONC(N,ICOMP)))) THEN
+              WRITE(IOUT,901) N,ICOMP,KPER,KSTP
+              CALL USTOP('NON-FINITE (NaN/Inf) CONCENTRATION')
+            ENDIF
             CDIF=CONC(N,ICOMP)-HTEMP(N)
             ACDIF=ABS(CDIF)
             IF(ACDIF.GE.ABIGCC)THEN
@@ -4321,6 +4326,11 @@ C3---------CHECK OUTER ITERATION CONVERGENCE FOR CONDUIT-NODES
           ABIGCCL=0.0
           DO N=NODES+1,NODES+NCLNNDS
             IF(IBOUND(N).EQ.0) CYCLE
+            IF (.NOT.(ABS(CONC(N,ICOMP)).LE.
+     1          HUGE(CONC(N,ICOMP)))) THEN
+              WRITE(IOUT,901) N,ICOMP,KPER,KSTP
+              CALL USTOP('NON-FINITE (NaN/Inf) CONCENTRATION')
+            ENDIF
             CDIF=CONC(N,ICOMP)-HTEMP(N)
             ACDIF=ABS(CDIF)
             IF(ACDIF.GE.ABIGCCL)THEN
@@ -4338,6 +4348,10 @@ C4---------STORE MAXIMUM CHANGE VALUE AND LOCATION
 C5---------NOT CONVERGED, IF EITHER IS NOT CONVERGED
           IF(ICNVG.EQ.0.OR.ICNVGL.EQ.0) ICNVG = 0
 204       CONTINUE
+  901 FORMAT(/1X,'*** NON-FINITE (NaN/Inf) CONCENTRATION ***',
+     1 /1X,'NODE ',I10,'  SPECIES ',I4,'  STRESS PERIOD ',I6,
+     2 '  TIME STEP ',I6,
+     3 /1X,'RESULTS ARE NOT VALID. STOPPING EXECUTION.')
 C
 C6------RETURN
       RETURN

@@ -1092,6 +1092,7 @@ C     + + + DUMMY ARGUMENTS + + +
 C       + + + LOCAL DEFINITIONS + + +
         INTEGER :: n
         INTEGER :: iiter
+        LOGICAL :: restart
         DOUBLEPRECISION :: dhclose, drclose
         DOUBLEPRECISION :: t
         DOUBLEPRECISION :: deltax
@@ -1134,8 +1135,21 @@ C-------INNER ITERATION
            NITERC = NITERC + 1 
 C----------CALCULATE rho
           rho = SPCGU_DP( NIAC, DHATC, DC )
+C----------RESTART AFTER EXACT SHADOW-RESIDUAL BREAKDOWN
+          restart = .FALSE.
+          IF (IITER.GT.1.AND.rho.EQ.DZERO) THEN
+            DO n = 1, NIAC
+              DHATC(n) = DC(n)
+            END DO
+            rho = SPCGU_DP( NIAC, DHATC, DC )
+            IF (rho.EQ.DZERO) THEN
+              ICNVG = 0
+              EXIT INNER
+            END IF
+            restart = .TRUE.
+          END IF
 C-----------COMPUTE DIRECTIONAL VECTORS
-          IF (IITER.EQ.1) THEN
+          IF (IITER.EQ.1.OR.restart) THEN
             DO n = 1, NIAC
               PC(n) = DC(n)
             END DO
@@ -1163,7 +1177,10 @@ C           UPDATE VC WITH A AND PHATC
           CALL SPCGU_MV(NNZC,NIAC,A0,PHATC,VC,IA0,JA0)
 C           UPDATE alpha WITH DHATC AND VC
           denom = SPCGU_DP( NIAC, DHATC, VC )
-          !denom = denom + SIGN(dsmall,denom)
+          IF (denom.EQ.DZERO) THEN
+            ICNVG = 0
+            EXIT INNER
+          END IF
           alpha = rho / denom
 C-----------UPDATE Q
           DO n = 1, NIAC
@@ -1215,6 +1232,10 @@ C-----------UPDATE omega
           denom = SPCGU_DP( NIAC, TC, TC )
           denom = denom + SIGN(machprec,denom)
           omega = numer / denom
+          IF (omega.EQ.DZERO) THEN
+            ICNVG = 0
+            EXIT INNER
+          END IF
 C-----------UPDATE X AND RESIDUAL
           deltax = DZERO
           rmax   = DZERO

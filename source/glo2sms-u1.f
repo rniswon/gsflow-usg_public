@@ -1093,6 +1093,17 @@ C
           CALL PCGU7U1AP(AMAT, RHS, SOLN, IA2, JA2,
      &               ICNVG,KSTP,KPER,MXITER,KITER,IN_ITER,IOUT,
      &               Rcutoff,ICUTOFF)
+C2B1--------DO NOT ACCEPT NON-FINITE PCGU SOLUTIONS AS CONVERGED.
+          DO N = 1, NEQS2
+            IF (.NOT.(ABS(SOLN(N)).LE.HUGE(SOLN(N)))) THEN
+              WRITE(IOUT,904) N, KPER, KSTP, KITER
+  904         FORMAT(/1X,'*** NON-FINITE (NaN/Inf) PCGU SOLUTION ***',
+     1          /1X,'NODE ',I10,'  STRESS PERIOD ',I6,
+     2          '  TIME STEP ',I6,'  OUTER ITER ',I6,
+     3          /1X,'RESULTS ARE NOT VALID. STOPPING EXECUTION.')
+              CALL USTOP('NON-FINITE (NaN/Inf) PCGU SOLUTION')
+            ENDIF
+          ENDDO
           !write(iout,*) 'ICNVG = ', ICNVG, ', ICUTOFF = ', ICUTOFF
 C--------------------------------------------------------------
         ELSEIF(LINMETH.EQ.4)THEN
