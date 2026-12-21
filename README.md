@@ -76,6 +76,8 @@ A successful run prints `Normal termination of simulation` and `Number of time s
 
 [GSFLOW-USG Documentation](doc/GSFLOW-USG_Documentation.pdf) is the main GSFLOW-USG documentation report.
 
+See the [transport solver closure update](doc/Transport_solver_closures.md) for PCGU/IMS CICLOSE, flow tolerance, and truncated-Newton behavior.
+
 [Tilted V Catchment Tutorial](tutorials/rch_v_catchment/GSFLOW_USG_RCH_Tutorial.docx) explains how to set up Python and run the examples. Step 1 describes the USG-T-enabled pyGSFLOW source required for the tutorial.
 
 Upstream reports:

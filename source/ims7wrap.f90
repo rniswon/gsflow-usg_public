@@ -22,6 +22,7 @@ module IMS7WRAPPERMODULE
   public :: IMS7U1AR, IMS7U1AP, IMS7DA, IMS_PREPROC
   public :: IMS7_GET_ACCEL, IMS7_SET_ACCEL, IMS7_GET_CONFIG_ACCEL
   public :: IMS7_SET_TOLS
+  public :: IMS7_GET_TOLS, IMS7_PUT_TOLS
 
   ! -- single-solution state (mirrors PCGUMODULE)
   type(ImsLinearDataType), save :: ims
@@ -188,8 +189,9 @@ contains
     ims_settings%icnvgopt = 0      ! infinity-norm residual test
     ims_settings%ifdparam = IFDPARAM
     ! -- flow dependent-variable closure = HICLOSE (SMS item-1). IMS no longer
-    !    reads its own DVCLOSE from the option line. The transport solve's
-    !    dependent-variable closure is CICLOSE (read from the BCT file).
+    !    reads its own DVCLOSE from the option line. GWT2SOLVE temporarily
+    !    swaps the live closures to CICLOSE and HUGE for transport, then
+    !    restores the flow values; ims_settings retains the flow settings.
     ims_settings%dvclose = HICLOSE
 
     if (IFDPARAM == 1) then
@@ -416,6 +418,20 @@ contains
       if (associated(ims_settings)) ims_settings%iter1 = iter1
     end if
   end subroutine IMS7_SET_TOLS
+
+  !> Read live closures, including any current stress-period overrides.
+  subroutine IMS7_GET_TOLS(hclose, rclose)
+    real(DP), intent(out) :: hclose, rclose
+    hclose = ims%DVCLOSE
+    rclose = ims%RCLOSE
+  end subroutine IMS7_GET_TOLS
+
+  !> Temporarily swap live closures without changing ims_settings.
+  subroutine IMS7_PUT_TOLS(hclose, rclose)
+    real(DP), intent(in) :: hclose, rclose
+    ims%DVCLOSE = hclose
+    ims%RCLOSE = rclose
+  end subroutine IMS7_PUT_TOLS
 
 end module IMS7WRAPPERMODULE
 

@@ -6,6 +6,7 @@
         PUBLIC :: PCGU7U1DA
         PUBLIC :: PCGUSETDIMS
         PUBLIC :: PCGU7_SET_TOLS
+        PUBLIC :: PCGU7_GET_TOLS, PCGU7_PUT_TOLS
         PUBLIC :: ILINMETH
         INTEGER,SAVE,POINTER  :: ITER1C,IPC,ISCL,IORD,NITERC,NNZC,NIAC
         INTEGER,SAVE,POINTER  :: NIABCGS
@@ -1865,6 +1866,21 @@ C       not touched. Inert if the solver has not been allocated.
      &    ITER1C = ITER1
         RETURN
       END SUBROUTINE
+
+C-----------------------------------------------------------------------
+      SUBROUTINE PCGU7_GET_TOLS(HCLOSE,RCLOSE)
+C       Read live closures for a temporary transport override.
+        REAL, INTENT(OUT) :: HCLOSE,RCLOSE
+        HCLOSE = HCLOSEPCGU
+        RCLOSE = RCLOSEPCGU
+      END SUBROUTINE PCGU7_GET_TOLS
+C-----------------------------------------------------------------------
+      SUBROUTINE PCGU7_PUT_TOLS(HCLOSE,RCLOSE)
+C       Swap only live closures; per-stress-period settings are unchanged.
+        REAL, INTENT(IN) :: HCLOSE,RCLOSE
+        HCLOSEPCGU = HCLOSE
+        RCLOSEPCGU = RCLOSE
+      END SUBROUTINE PCGU7_PUT_TOLS
 
       END MODULE PCGUMODULE
 
