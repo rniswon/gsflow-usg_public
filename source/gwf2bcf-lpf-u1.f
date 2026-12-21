@@ -818,6 +818,7 @@ C--------------------------------------------------------
 C3G-----READ EFFECTIVE SATURATED CONDUCTIVITY OF CONNECTION
       IF(IKCFLAG.NE.0)THEN
         ALLOCATE(TEMP(NJAS))
+        TEMP = 0.0
         CALL U1DRELNJA(TEMP(1),IATMP,ANAME(3),NJATMP,IN,IOUT,IDSYMRD)
         DO N=1,NODES
           THICK1 = TOP(N) - BOT(N)
@@ -3974,6 +3975,7 @@ C---------------------------------------------------------------
       IF(IKCFLAG.NE.0)THEN
 C4--------READ EFFECTIVE SATURATED K OF CONNECTION
         ALLOCATE(TEMP(NJAS))
+        TEMP = 0.0
         CALL U1DRELNJA(TEMP(1),IATMP,ANAME(10),NJATMP,IN,IOUT,IDSYMRD)
         IF(IKCFLAG.EQ.1)THEN
           DO IIS=1,NJAS
