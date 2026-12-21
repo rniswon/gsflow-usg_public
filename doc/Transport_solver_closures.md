@@ -33,11 +33,24 @@ XMD (`LINMETH=1`) is unchanged by this correction. It already receives
 `CICLOSE` as `STOL`; its existing transport handling of the flow `Rcutoff`
 also remains unchanged.
 
-## Separate IMS issue
+## IMS BiCGSTAB residual restart
 
-This correction does not repair the reported IMS exact BiCGSTAB breakdown
-for a pure-advection injection row with no nonzero off-diagonals. IMS can
-leave that inner solve unconverged; with `ITVD=0`, the existing outer
-concentration check can still accept the step. That issue requires a separate
-fix. The tolerance regression uses a dispersed radial case to test IMS
-closure behavior independently of that breakdown.
+IMS now recovers from the reported exact shadow-residual breakdown in the
+pure-advection injection-cell case. When the shadow-residual dot product is
+exactly zero after the first iteration, it resets the shadow residual to the
+current residual and starts a new search direction. The existing iteration
+limit and convergence checks remain in effect; convergence is not forced.
+The PCGU/IMS transport tolerance behavior described above is unchanged.
+
+The radial regression's maximum concentration difference from XMD decreased
+from 0.0142852962 to 5.9604645e-8. Validation also covered TVD, scaling without
+reordering, preconditioners, orthogonalization, and unaffected controls.
+
+## Separate scaling/reordering observations
+
+Additional checks of the radial example found pre-existing IMS failures with
+scaling and reordering: ISCL=1 with IORD=1 or 2 aborts during flow; ISCL=2 with
+IORD=1 produces an unchanged concentration mismatch. These occurred before
+and after the residual-restart fix. Their root cause remains undiagnosed;
+this change does not resolve them. The restart accuracy regression uses
+IORD=0.

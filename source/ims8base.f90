@@ -320,7 +320,7 @@ contains
     type(ConvergenceSummaryType), pointer, intent(in) :: summary !< Convergence summary report
     ! -- local variables
     LOGICAL :: LORTH
-    logical :: lsame
+    logical :: lsame, restart
     character(len=15) :: cval1, cval2
     integer(I4B) :: n
     integer(I4B) :: iiter
@@ -362,8 +362,24 @@ contains
       ! -- CALCULATE rho
       rho = ddot(NEQ, DHAT, 1, D, 1)
       !
+      ! -- Restart after exact shadow-residual orthogonality. The current
+      !    residual can be nonzero even when its dot product with DHAT is zero.
+      !    Use P=D for this iteration instead of the old BiCGSTAB recurrence.
+      restart = .false.
+      if (iiter > 1 .and. rho == DZERO) then
+        do n = 1, NEQ
+          DHAT(n) = D(n)
+        end do
+        rho = ddot(NEQ, DHAT, 1, D, 1)
+        if (rho == DZERO) then
+          ICNVG = 0
+          exit inner
+        end if
+        restart = .true.
+      end if
+      !
       ! -- COMPUTE DIRECTIONAL VECTORS
-      IF (IITER == 1) THEN
+      IF (IITER == 1 .or. restart) THEN
         DO n = 1, NEQ
           P(n) = D(n)
         END DO
@@ -562,8 +578,9 @@ contains
         END IF
       END IF
       !
-      ! -- exit inner if rho or omega are zero
-      if (rho * omega == DZERO) then
+      ! -- A zero omega cannot be used in the next recurrence. Test the
+      !    factor directly; a product test can also underflow for nonzero factors.
+      if (omega == DZERO) then
         exit inner
       end if
       !
