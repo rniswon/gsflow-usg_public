@@ -683,6 +683,10 @@ CONTAINS
                  this%LORDER, this%ID, 1)
       CALL dvperm(this%NEQ, this%X, this%LORDER)
       CALL dvperm(this%NEQ, this%RHS, this%LORDER)
+      IF (this%ISCL /= 0) THEN
+        CALL dvperm(this%NEQ, this%DSCALE, this%LORDER)
+        CALL dvperm(this%NEQ, this%DSCALE2, this%LORDER)
+      END IF
       this%IA0 => this%IARO
       this%JA0 => this%JARO
       this%A0 => this%ARO
@@ -690,6 +694,13 @@ CONTAINS
       this%IA0 => this%IA
       this%JA0 => this%JA
       this%A0 => this%AMAT
+    END IF
+    !
+    ! -- ILU0/MILU0 must use the sparsity pattern of the reordered matrix.
+    !    IAPC/JAPC were initialized in the original numbering at allocation.
+    IF (this%IORD /= 0 .AND. (this%IPC == 1 .OR. this%IPC == 2)) THEN
+      CALL ims_base_pccrs(this%NEQ, this%NJA, this%IA0, this%JA0, &
+                          this%IAPC, this%JAPC)
     END IF
     !
     ! -- UPDATE PRECONDITIONER
@@ -727,7 +738,14 @@ CONTAINS
     ! -- CALCULATE INITIAL RESIDUAL
     call ims_base_residual(this%NEQ, this%NJA, this%X, this%RHS, this%D, &
                            this%A0, this%IA0, this%JA0)
-    this%L2NORM0 = dnrm2(this%NEQ, this%D, 1)
+    IF (this%ISCL /= 0) THEN
+      ! Convergence/cutoff residuals are in original equation units.
+      ! Q is scratch and is overwritten by either accelerator before use.
+      this%Q = this%D / this%DSCALE
+      this%L2NORM0 = dnrm2(this%NEQ, this%Q, 1)
+    ELSE
+      this%L2NORM0 = dnrm2(this%NEQ, this%D, 1)
+    END IF
     !
     ! -- CHECK FOR EXACT SOLUTION
     itmax = this%ITER1
@@ -741,6 +759,7 @@ CONTAINS
       CALL ims_base_cg(ICNVG, itmax, innerit, &
                        this%NEQ, this%NJA, this%NIAPC, this%NJAPC, &
                        this%IPC, this%ICNVGOPT, this%NORTH, &
+                       this%ISCL, this%DSCALE, this%DSCALE2, &
                        this%DVCLOSE, this%RCLOSE, this%L2NORM0, &
                        this%EPFACT, this%IA0, this%JA0, this%A0, &
                        this%IAPC, this%JAPC, this%APC, &
@@ -754,7 +773,7 @@ CONTAINS
       CALL ims_base_bcgs(ICNVG, itmax, innerit, &
                          this%NEQ, this%NJA, this%NIAPC, this%NJAPC, &
                          this%IPC, this%ICNVGOPT, this%NORTH, &
-                         this%ISCL, this%DSCALE, &
+                         this%ISCL, this%DSCALE, this%DSCALE2, &
                          this%DVCLOSE, this%RCLOSE, this%L2NORM0, &
                          this%EPFACT, this%IA0, this%JA0, this%A0, &
                          this%IAPC, this%JAPC, this%APC, &
@@ -772,6 +791,10 @@ CONTAINS
                  this%IORDER, this%ID, 1)
       CALL dvperm(this%NEQ, this%X, this%IORDER)
       CALL dvperm(this%NEQ, this%RHS, this%IORDER)
+      IF (this%ISCL /= 0) THEN
+        CALL dvperm(this%NEQ, this%DSCALE, this%IORDER)
+        CALL dvperm(this%NEQ, this%DSCALE2, this%IORDER)
+      END IF
     END IF
     !
     ! -- UNSCALE PROBLEM

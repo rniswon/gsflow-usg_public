@@ -46,11 +46,21 @@ The radial regression's maximum concentration difference from XMD decreased
 from 0.0142852962 to 5.9604645e-8. Validation also covered TVD, scaling without
 reordering, preconditioners, orthogonalization, and unaffected controls.
 
-## Separate scaling/reordering observations
+## IMS scaling and reordering correction
 
-Additional checks of the radial example found pre-existing IMS failures with
-scaling and reordering: ISCL=1 with IORD=1 or 2 aborts during flow; ISCL=2 with
-IORD=1 produces an unchanged concentration mismatch. These occurred before
-and after the residual-restart fix. Their root cause remains undiagnosed;
-this change does not resolve them. The restart accuracy regression uses
-IORD=0.
+IMS now rebuilds the ILU0/MILU0 connection map after RCM or minimum-degree
+permutation, so the numeric factors and working matrix use the same node
+numbering. Row and column scale factors follow that numbering and are restored
+before unscaling. CG and BiCGSTAB change/residual norms, including the initial
+residual norm, are evaluated consistently in original physical units.
+
+The radial ISCL=1/IORD=1 and 2 cases now complete instead of aborting with a
+constant-head-cell dry message. The ISCL=2/IORD=1 concentration error against
+XMD drops from about 1.039 to about 3.58e-7 in the regression case.
+
+Failed ILU factorizations preserve their failure status and are retried with
+bounded diagonal shifts. If acceptable factors cannot be constructed, the
+run stops with `IMS preconditioner failed at maximum diagonal shift.` and
+`IMS SOLVER FAILURE`, rather than using incomplete factors. Some MILU choices
+on a given model can therefore require another preconditioner or settings;
+normal termination is not reported for an unusable factorization.

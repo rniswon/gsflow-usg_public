@@ -303,6 +303,10 @@ contains
     call ims%IMSLINEAR_APPLY(ICNVG, KSTP, KITER, IN_ITER, &
                              nconv, convnmod, convmodstart, caccel, ims_summary)
 
+    ! Propagate a stored factorization failure through the existing fatal
+    ! solver status, rather than accepting a finite but unsolved iterate.
+    if (count_errors() > 0) IERR = 1
+
     ! -- scatter solution back
     do n = 1, NEQS2
       SOLN(n) = g_x(n)

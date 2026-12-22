@@ -38,6 +38,7 @@ contains
   SUBROUTINE ims_base_cg(ICNVG, ITMAX, INNERIT, &
                          NEQ, NJA, NIAPC, NJAPC, &
                          IPC, ICNVGOPT, NORTH, &
+                         ISCL, DSCALE, DSCALE2, &
                          DVCLOSE, RCLOSE, L2NORM0, EPFACT, &
                          IA0, JA0, A0, IAPC, JAPC, APC, &
                          X, B, D, P, Q, Z, &
@@ -55,6 +56,9 @@ contains
     integer(I4B), INTENT(IN) :: IPC !< preconditioner option
     integer(I4B), INTENT(IN) :: ICNVGOPT !< flow convergence criteria option
     integer(I4B), INTENT(IN) :: NORTH !< orthogonalization frequency
+    integer(I4B), INTENT(IN) :: ISCL !< scaling option
+    real(DP), DIMENSION(NEQ), INTENT(IN) :: DSCALE !< row scaling
+    real(DP), DIMENSION(NEQ), INTENT(IN) :: DSCALE2 !< column scaling
     real(DP), INTENT(IN) :: DVCLOSE !< dependent-variable closure criteria
     real(DP), INTENT(IN) :: RCLOSE !< flow closure criteria
     real(DP), INTENT(IN) :: L2NORM0 !< initial L-2 norm for system of equations
@@ -166,6 +170,7 @@ contains
         ! -- identify deltax and rmax
         tv = alpha * P(n)
         X(n) = X(n) + tv
+        IF (ISCL /= 0) tv = tv * DSCALE2(n)
         IF (ABS(tv) > ABS(deltax)) THEN
           deltax = tv
           xloc = n
@@ -177,6 +182,7 @@ contains
         tv = D(n)
         tv = tv - alpha * Q(n)
         D(n) = tv
+        IF (ISCL /= 0) tv = tv / DSCALE(n)
         IF (ABS(tv) > ABS(rmax)) THEN
           rmax = tv
           rloc = n
@@ -267,7 +273,7 @@ contains
   !<
   SUBROUTINE ims_base_bcgs(ICNVG, ITMAX, INNERIT, &
                            NEQ, NJA, NIAPC, NJAPC, &
-                           IPC, ICNVGOPT, NORTH, ISCL, DSCALE, &
+                           IPC, ICNVGOPT, NORTH, ISCL, DSCALE, DSCALE2, &
                            DVCLOSE, RCLOSE, L2NORM0, EPFACT, &
                            IA0, JA0, A0, IAPC, JAPC, APC, &
                            X, B, D, P, Q, &
@@ -288,6 +294,7 @@ contains
     integer(I4B), INTENT(IN) :: NORTH !< orthogonalization frequency
     integer(I4B), INTENT(IN) :: ISCL !< scaling option
     real(DP), DIMENSION(NEQ), INTENT(IN) :: DSCALE !< scaling vector
+    real(DP), DIMENSION(NEQ), INTENT(IN) :: DSCALE2 !< column scaling vector
     real(DP), INTENT(IN) :: DVCLOSE !< dependent-variable closure criteria
     real(DP), INTENT(IN) :: RCLOSE !< flow closure criteria
     real(DP), INTENT(IN) :: L2NORM0 !< initial L-2 norm for system of equations
@@ -486,7 +493,7 @@ contains
         tv = alpha * PHAT(n) + omega * QHAT(n)
         X(n) = X(n) + tv
         IF (ISCL .NE. 0) THEN
-          tv = tv * DSCALE(n)
+          tv = tv * DSCALE2(n)
         END IF
         IF (ABS(tv) > ABS(deltax)) THEN
           deltax = tv
@@ -897,18 +904,18 @@ contains
       IF (ipcflag < 1) THEN
         EXIT PCSCALE
       END IF
-      delta = 1.5d0 * delta + DEM3
-      ipcflag = 0
-      IF (delta > DHALF) THEN
-        delta = DHALF
-        ipcflag = 2
-      END IF
-      icount = icount + 1
-      !
-      ! -- terminate pcscale loop if not making progress
-      if (icount > 10) then
+      ! Retry through the existing maximum-shift fallback. The former
+      ! ten-retry limit stopped before reaching it, leaving partial factors.
+      if (delta >= DHALF) then
+        call store_error('IMS preconditioner failed at maximum diagonal shift.')
         exit PCSCALE
       end if
+      delta = 1.5d0 * delta + DEM3
+      ipcflag = 0
+      ! Do not force artificial pivots after a failed factorization. Retry
+      ! with a bounded shift, then report failure if the factors are unusable.
+      delta = min(delta, DHALF)
+      icount = icount + 1
 
     END DO PCSCALE
     !
@@ -1072,7 +1079,7 @@ contains
           ! -- DIAGONAL SCALING CONTINUES TO BE EFFECTIVE
         ELSE
           IPCFLAG = 1
-          EXIT MAIN
+          RETURN
         END IF
       END IF
       IF (ABS(tl) == DZERO) THEN
@@ -1085,7 +1092,7 @@ contains
           ! -- DIAGONAL SCALING CONTINUES TO BE EFFECTIVE FOR ELIMINATING
         ELSE
           IPCFLAG = 1
-          EXIT MAIN
+          RETURN
         END IF
       END IF
       APC(n) = DONE / tl
@@ -1101,6 +1108,8 @@ contains
       END DO
     END DO MAIN
     !
+    ! -- Only successful completion reaches here; preserve failure flags
+    !    on the early returns so the caller can rebuild with a shifted pivot.
     ! -- RESET IPCFLAG IF SUCCESSFUL COMPLETION OF MAIN
     IPCFLAG = 0
     !
